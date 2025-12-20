@@ -1,6 +1,7 @@
 import streamlit as st
 import pickle
 import pandas as pd
+import os
 
 # ===============================
 # Page Config
@@ -12,10 +13,21 @@ st.set_page_config(
 )
 
 # ===============================
-# Load Model & Columns
+# Load Model & Columns (FINAL FIX)
 # ===============================
-model = pickle.load(open("car_price_model.pkl", "rb"))
-columns = pickle.load(open("columns.pkl", "rb"))
+@st.cache_resource
+def load_model():
+    base_path = os.path.abspath(os.path.dirname(__file__))
+
+    model_path = os.path.join(base_path, "car_price_model.pkl")
+    columns_path = os.path.join(base_path, "columns.pkl")
+
+    model = pickle.load(open(model_path, "rb"))
+    columns = pickle.load(open(columns_path, "rb"))
+
+    return model, columns
+
+model, columns = load_model()
 
 # ===============================
 # Title
@@ -28,7 +40,7 @@ st.markdown(
 st.markdown("---")
 
 # ===============================
-# Input Layout
+# Inputs
 # ===============================
 col1, col2 = st.columns(2)
 
@@ -47,22 +59,14 @@ with col2:
     )
 
 # ===============================
-# Prepare Input DataFrame
+# Prepare Input
 # ===============================
-input_df = pd.DataFrame(columns=columns)
-input_df.loc[0] = 0
+input_df = pd.DataFrame(0, index=[0], columns=columns)
 
-# Numeric
-if 'year' in input_df.columns:
-    input_df.at[0, 'year'] = year
+input_df.at[0, "year"] = year
+input_df.at[0, "km_driven"] = km_driven
+input_df.at[0, "seats"] = seats
 
-if 'km_driven' in input_df.columns:
-    input_df.at[0, 'km_driven'] = km_driven
-
-if 'seats' in input_df.columns:
-    input_df.at[0, 'seats'] = seats
-
-# Categorical (One Hot)
 for col in input_df.columns:
     if fuel in col:
         input_df.at[0, col] = 1
@@ -74,14 +78,12 @@ for col in input_df.columns:
         input_df.at[0, col] = 1
 
 # ===============================
-# Prediction Button
+# Prediction
 # ===============================
 st.markdown("---")
 
 if st.button("🔮 Predict Selling Price"):
-    prediction = model.predict(input_df)
-    price = round(prediction[0], 2)
-
+    price = round(model.predict(input_df)[0], 2)
     st.success(f"💰 Estimated Car Price: {price:,} EGP")
 
     with st.expander("🔍 Show Input Data"):
