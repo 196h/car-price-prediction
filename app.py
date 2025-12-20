@@ -1,6 +1,6 @@
 import streamlit as st
-import pickle
 import pandas as pd
+import pickle
 import os
 
 # ===============================
@@ -13,7 +13,7 @@ st.set_page_config(
 )
 
 # ===============================
-# Load Model & Columns (FINAL FIX)
+# Load Model & Columns (Cloud Safe)
 # ===============================
 @st.cache_resource
 def load_model():
@@ -22,10 +22,14 @@ def load_model():
     model_path = os.path.join(base_path, "car_price_model.pkl")
     columns_path = os.path.join(base_path, "columns.pkl")
 
-    model = pickle.load(open(model_path, "rb"))
-    columns = pickle.load(open(columns_path, "rb"))
+    with open(model_path, "rb") as f:
+        model = pickle.load(f)
+
+    with open(columns_path, "rb") as f:
+        columns = pickle.load(f)
 
     return model, columns
+
 
 model, columns = load_model()
 
@@ -40,7 +44,7 @@ st.markdown(
 st.markdown("---")
 
 # ===============================
-# Inputs
+# Input Layout
 # ===============================
 col1, col2 = st.columns(2)
 
@@ -59,14 +63,21 @@ with col2:
     )
 
 # ===============================
-# Prepare Input
+# Prepare Input DataFrame
 # ===============================
 input_df = pd.DataFrame(0, index=[0], columns=columns)
 
-input_df.at[0, "year"] = year
-input_df.at[0, "km_driven"] = km_driven
-input_df.at[0, "seats"] = seats
+# Numeric features
+if "year" in input_df.columns:
+    input_df.at[0, "year"] = year
 
+if "km_driven" in input_df.columns:
+    input_df.at[0, "km_driven"] = km_driven
+
+if "seats" in input_df.columns:
+    input_df.at[0, "seats"] = seats
+
+# One-Hot Encoding for categorical
 for col in input_df.columns:
     if fuel in col:
         input_df.at[0, col] = 1
@@ -83,7 +94,9 @@ for col in input_df.columns:
 st.markdown("---")
 
 if st.button("🔮 Predict Selling Price"):
-    price = round(model.predict(input_df)[0], 2)
+    prediction = model.predict(input_df)
+    price = round(prediction[0], 2)
+
     st.success(f"💰 Estimated Car Price: {price:,} EGP")
 
     with st.expander("🔍 Show Input Data"):
